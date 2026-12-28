@@ -27,17 +27,20 @@ export function Layout(props: { title: string; description: string; path: string
         <meta property="og:url" content={url} />
         <meta property="og:image" content={`${props.origin}/og.png`} />
         <meta name="twitter:card" content="summary_large_image" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
         <link rel="stylesheet" href="/style.css" />
       </head>
       <body>
-        <div class="wrap">
-          <header class="brand">
+        <div class="top">
+          <header class="wrap brand">
             <a href="/">한나절</a>
             <nav aria-label="지역 범위">
               <a href="/" aria-current={props.mode === "kr" ? "page" : undefined}>국내</a>
               <a href="/jp" aria-current={props.mode === "jp" ? "page" : undefined}>일본</a>
             </nav>
           </header>
+        </div>
+        <div class="wrap">
           {props.children}
           <footer>
             <p>출처: GenRank.com</p>
@@ -65,13 +68,22 @@ export function Home(props: { mode: Mode; regions: RegionLite[] }) {
   );
   return (
     <main>
-      <p class="lead">
-        {props.mode === "kr"
-          ? "여러 AI가 이번 주 함께 든 곳으로 짠 하루 코스입니다. 지도에서 지역을 고르세요."
-          : "일본어로 물었을 때 AI가 든 곳으로 짠 일본 도시 코스입니다. 지도에서 지역을 고르세요."}
-      </p>
-      {props.mode === "jp" ? <p class="note">일본은 월 1회 측정이라 최신 주와 시차가 있을 수 있습니다. 장소 이름은 일본어 원문입니다.</p> : null}
-      {props.mode === "kr" ? <KrMap regions={props.regions} /> : <JpMap regions={props.regions} />}
+      <div class="hero">
+        <div>
+          <p class="eyebrow">{props.mode === "kr" ? "GenRank.com 데이터로 짠 코스" : "GenRank.com 일본어 데이터로 짠 코스"}</p>
+          <h1>
+            {props.mode === "kr" ? "AI가 함께 든 곳으로" : "일본 AI 답에 나온"}
+            <br />
+            {props.mode === "kr" ? "짠 하루 코스." : "도시 코스."}
+          </h1>
+          <p class="lead">
+            {props.mode === "kr"
+              ? "지도에서 지역을 고르면, 이번 주 여러 AI가 든 카페와 식당을 가까운 순서로 이어 드립니다."
+              : "일본어로 물었을 때 AI가 든 카페·식당·온천을 이어 드립니다. 월 1회 측정이며 장소 이름은 일본어 원문입니다."}
+          </p>
+        </div>
+        <div class="panel mapbox">{props.mode === "kr" ? <KrMap regions={props.regions} /> : <JpMap regions={props.regions} />}</div>
+      </div>
       <details class="all">
         <summary>이름 목록으로 고르기 ({props.regions.length}곳)</summary>
         {major.length ? (
@@ -115,13 +127,15 @@ export function RegionPage(p: RegionViewProps) {
   const hasSpa = p.region.cats.includes("places-bathhouses");
   return (
     <main>
-      <h1>
-        {p.region.label} 한나절
-      </h1>
-      <p class="sub">
-        {weeks.length ? `${weeks.join(", ")} 주 측정 · ` : ""}AI {okAi || "여러"}종의 답에서 고른 곳
-        {p.mode === "jp" && p.region.nameJa ? <span lang="ja"> · {p.region.nameJa}</span> : null}
-      </p>
+      <div class="head">
+        <p class="eyebrow">{p.mode === "kr" ? "국내" : "일본"} · 지역 코스</p>
+        <h1>{p.region.label} 한나절</h1>
+        <p class="sub">
+          {weeks.length ? <span>{weeks.join(", ")} 주 측정</span> : null}
+          <span>AI {okAi || "여러"}종의 답에서 고른 곳</span>
+          {p.mode === "jp" && p.region.nameJa ? <span lang="ja">{p.region.nameJa}</span> : null}
+        </p>
+      </div>
 
       <form class="opts" method="get" action={`/${p.mode}/${p.region.slug}`}>
         <label>
@@ -158,61 +172,70 @@ export function RegionPage(p: RegionViewProps) {
           <p><a href={p.mode === "kr" ? "/" : "/jp"}>지역 목록으로</a></p>
         </section>
       ) : (
-        <>
-          <ol class="course">
-            {stops.map((s, i) => (
-              <>
-                <li>
-                  <div class="t">{s.slot.time}</div>
-                  <div>
-                    <p class="slot">{s.slot.label}</p>
-                    <h2 lang={lang}>{s.place.name}</h2>
-                    <p class="meta">이번 측정에서 AI {p.snaps[s.slot.cat]?.modelsOk ?? okAi}종 중 {s.place.models}종이 언급</p>
-                    <p class="acts">
-                      <a href={mapsSearchUrl({ name: s.place.name, placeId: s.geo?.placeId })} rel="noopener">지도에서 열기</a>
-                      {p.mode === "kr" ? (
-                        <a href={`${SITE.kr}/e/${encodeURIComponent(s.place.slug)}`} rel="noopener">GenRank에서 보기</a>
+        <div class="cols">
+          <ol class="course panel">
+            {stops.map((s, i) => {
+              const total = p.snaps[s.slot.cat]?.modelsOk ?? okAi;
+              return (
+                <>
+                  <li class="stop">
+                    <div class="t">{s.slot.time}</div>
+                    <div>
+                      <p class="slot">{s.slot.label}</p>
+                      <h2 lang={lang}>{s.place.name}</h2>
+                      <p class="meta">
+                        <span class="dots" aria-hidden="true">
+                          {Array.from({ length: total }, (_, k) => (
+                            <i class={k < s.place.models ? "f" : ""}></i>
+                          ))}
+                        </span>
+                        이번 측정에서 AI {total}종 중 {s.place.models}종이 언급
+                      </p>
+                      {s.alts.length ? (
+                        <p class="alts" lang={lang}>같은 칸의 다른 후보: {s.alts.map((a) => a.name).join(", ")}</p>
                       ) : null}
-                    </p>
-                    {s.alts.length ? (
-                      <p class="alts" lang={lang}>같은 칸의 다른 후보: {s.alts.map((a) => a.name).join(", ")}</p>
-                    ) : null}
-                  </div>
-                </li>
-                {i < stops.length - 1 && p.course?.legsKm[i] != null ? (
-                  <li class="leg" style="display:block;border-top:0">다음 장소까지 직선 약 {p.course!.legsKm[i]!.toFixed(1)}km</li>
-                ) : null}
-              </>
-            ))}
+                      <p class="acts">
+                        <a href={mapsSearchUrl({ name: s.place.name, placeId: s.geo?.placeId })} rel="noopener">지도에서 열기</a>
+                        {p.mode === "kr" ? (
+                          <a href={`${SITE.kr}/e/${encodeURIComponent(s.place.slug)}`} rel="noopener">GenRank에서 보기</a>
+                        ) : null}
+                      </p>
+                    </div>
+                  </li>
+                  {i < stops.length - 1 && p.course?.legsKm[i] != null ? <li class="leg">다음 장소까지 직선 약 {p.course!.legsKm[i]!.toFixed(1)}km</li> : null}
+                </>
+              );
+            })}
           </ol>
 
-          <div class="actions">
-            {dir ? <a class="btn main" href={dir} rel="noopener">전체 경로를 지도로 열기</a> : null}
-            <a class="btn" href={`/ics/${p.mode}/${p.region.slug}.ics?${qs({})}`}>캘린더에 넣기 (.ics)</a>
-          </div>
-
-          <p class="note">
-            {p.course?.optimized
-              ? `같은 칸의 상위 후보 중 직선거리 합계가 짧은 조합을 골랐습니다(합계 약 ${p.course.totalKm!.toFixed(1)}km). 언급한 AI가 한 종 적은 후보는 ${PENALTY_KM_PER_MODEL}km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리 기준입니다.`
-              : p.geoLimited
-                ? "오늘의 위치 조회 한도에 도달해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."
-                : "일부 장소의 위치를 찾지 못해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."}
-            {" "}지도 경로는 모바일 브라우저에서 경유지가 3곳까지만 표시됩니다.
-          </p>
-          <p class="note">
-            근거:{" "}
-            {used.map((cat, i) => {
-              const sn = p.snaps[cat];
-              return sn ? (
-                <>
-                  {i ? " · " : ""}
-                  <a href={`${SITE[p.mode]}/q/${sn.slug}`} rel="noopener" lang={lang}>{sn.questionText}</a>
-                </>
-              ) : null;
-            })}
-            {" "}(GenRank.com)
-          </p>
-        </>
+          <aside>
+            <div class="panel actions">
+              {dir ? <a class="btn main" href={dir} rel="noopener">전체 경로를 지도로 열기</a> : null}
+              <a class="btn" href={`/ics/${p.mode}/${p.region.slug}.ics?${qs({})}`}>캘린더에 넣기 (.ics)</a>
+            </div>
+            <div class="panel">
+              <h2>근거가 된 질문 (GenRank.com)</h2>
+              <ul class="src">
+                {used.map((cat) => {
+                  const sn = p.snaps[cat];
+                  return sn ? (
+                    <li>
+                      <a href={`${SITE[p.mode]}/q/${sn.slug}`} rel="noopener" lang={lang}>{sn.questionText}</a>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </div>
+            <p class="note">
+              {p.course?.optimized
+                ? `같은 칸의 상위 후보 중 직선거리 합계가 짧은 조합을 골랐습니다(합계 약 ${p.course.totalKm!.toFixed(1)}km). 언급한 AI가 한 종 적은 후보는 ${PENALTY_KM_PER_MODEL}km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리 기준입니다.`
+                : p.geoLimited
+                  ? "오늘의 위치 조회 한도에 도달해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."
+                  : "일부 장소의 위치를 찾지 못해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."}
+              {" "}지도 경로는 모바일 브라우저에서 경유지가 3곳까지만 표시됩니다.
+            </p>
+          </aside>
+        </div>
       )}
     </main>
   );
