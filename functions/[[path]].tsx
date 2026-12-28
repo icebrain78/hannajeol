@@ -1,0 +1,178 @@
+/** @jsxImportSource hono/jsx */
+import { Hono } from "hono";
+import type { Context } from "hono";
+import { AppError } from "./_lib/cache";
+import type { Env, Mode } from "./_lib/cache";
+import { chooseCourse, slotsFor } from "./_lib/course";
+import type { Candidate, CoursePlan, Plan, SlotDef } from "./_lib/course";
+import { CATS, fetchRegions, fetchSnapshot } from "./_lib/genrank";
+import type { RegionLite, Snapshot } from "./_lib/genrank";
+import { buildIcs, mapsSearchUrl, nextSaturday } from "./_lib/links";
+import { lookupGeo } from "./_lib/places";
+import { ErrorPage, Home, Layout, RegionPage } from "./_lib/view";
+
+const app = new Hono<{ Bindings: Env }>();
+const TZ: Record<Mode, string> = { kr: "Asia/Seoul", jp: "Asia/Tokyo" };
+const POOL = 3; // 칸마다 후보 수
+
+const page = (c: Context, node: unknown, status: 200 | 404 | 503 = 200, cache = "public, max-age=600, s-maxage=3600") => {
+  c.header("Cache-Control", status === 200 ? cache : "no-store");
+  return c.html(`<!DOCTYPE html>${String(node)}`, status);
+};
+
+function parseOpts(c: Context, mode: Mode, region: RegionLite) {
+  const plan: Plan = c.req.query("plan") === "full" ? "full" : "half";
+  const hasSpa = region.cats.includes("places-bathhouses");
+  const spa = hasSpa && (c.req.query("spa") ?? (mode === "jp" ? "1" : "0")) === "1";
+  const dq = c.req.query("d") ?? "";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dq) ? dq : nextSaturday(new Date(), TZ[mode]);
+  return { plan, spa, date };
+}
+
+interface Built {
+  course: CoursePlan | null;
+  snaps: Record<string, Snapshot | null>;
+  geoLimited: boolean;
+  errors: string[];
+}
+
+async function build(env: Env, mode: Mode, region: RegionLite, plan: Plan, spa: boolean): Promise<Built> {
+  const slots: SlotDef[] = slotsFor(plan, spa).filter((s) => region.cats.includes(s.cat));
+  const cats = [...new Set(slots.map((s) => s.cat))];
+  const errors: string[] = [];
+  const snaps: Record<string, Snapshot | null> = {};
+  await Promise.all(
+    cats.map(async (cat) => {
+      try {
+        snaps[cat] = await fetchSnapshot(env, mode, `${cat}--${region.slug}`);
+      } catch (e) {
+        snaps[cat] = null;
+        errors.push(e instanceof AppError ? e.code : "UNKNOWN");
+      }
+    }),
+  );
+  const label = mode === "jp" ? (region.labelJa ?? region.label) : region.label;
+  const lang = mode === "jp" ? "ja" : "ko";
+  let geoMiss = 0;
+  const pools: Record<string, Candidate[]> = {};
+  for (const cat of cats) {
+    const sn = snaps[cat];
+    if (!sn) continue;
+    pools[cat] = await Promise.all(
+      sn.places.slice(0, POOL).map(async (place) => {
+        const geo = env.GOOGLE_MAPS_API_KEY ? await lookupGeo(env, `${mode}:${place.id}`, place.name, label, lang) : null;
+        if (!geo) geoMiss++;
+        return { place, geo };
+      }),
+    );
+  }
+  const course = Object.keys(pools).length ? chooseCourse(slots, pools) : null;
+  return { course, snaps, geoLimited: geoMiss > 0 && !env.GOOGLE_MAPS_API_KEY, errors };
+}
+
+async function loadRegions(c: Context<{ Bindings: Env }>, mode: Mode) {
+  try {
+    return { regions: await fetchRegions(c.env, mode), error: null as string | null };
+  } catch (e) {
+    return { regions: [] as RegionLite[], error: e instanceof AppError ? e.code : "UNKNOWN" };
+  }
+}
+
+const unavailable = (c: Context, code: string) =>
+  page(
+    c,
+    <Layout title="잠시 뒤 다시 열어 주세요 | 한나절" description="데이터를 불러오지 못했습니다." path={new URL(c.req.url).pathname} origin={new URL(c.req.url).origin} noindex>
+      <ErrorPage
+        title="데이터를 불러오지 못했습니다"
+        body={code === "BUDGET" || code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED" ? "오늘 GenRank 호출 한도에 도달했습니다. 내일 다시 열어 주세요." : "GenRank 응답을 받지 못했습니다. 잠시 뒤 다시 열어 주세요."}
+      />
+    </Layout>,
+    503,
+  );
+
+const home = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
+  const { regions, error } = await loadRegions(c, mode);
+  if (error) return unavailable(c, error);
+  const u = new URL(c.req.url);
+  const title = mode === "kr" ? "한나절 | 여러 AI가 이번 주 든 곳으로 짠 하루 코스" : "한나절 일본 | 일본어 AI가 든 곳으로 짠 도시 코스";
+  const desc = mode === "kr" ? "지역을 고르면 AI 여러 곳이 함께 든 카페·식당으로 순서와 지도 경로를 짜 줍니다. 출처: GenRank.com" : "일본 도시를 고르면 일본어 AI가 든 카페·식당·온천으로 코스와 지도 경로를 짜 줍니다. 출처: GenRank.com";
+  return page(c, <Layout title={title} description={desc} path={mode === "kr" ? "/" : "/jp"} origin={u.origin} mode={mode}><Home mode={mode} regions={regions} /></Layout>);
+};
+app.get("/", home("kr"));
+app.get("/jp", home("jp"));
+
+const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
+  const u = new URL(c.req.url);
+  const { regions, error } = await loadRegions(c, mode);
+  if (error) return unavailable(c, error);
+  const region = regions.find((r) => r.slug === c.req.param("slug"));
+  if (!region) {
+    return page(c, <Layout title="찾을 수 없는 지역 | 한나절" description="없는 지역입니다." path={u.pathname} origin={u.origin} noindex mode={mode}><ErrorPage title="없는 지역입니다" body="목록에서 지역을 다시 골라 주세요." /></Layout>, 404);
+  }
+  const o = parseOpts(c, mode, region);
+  const b = await build(c.env, mode, region, o.plan, o.spa);
+  const week = Object.values(b.snaps).find((s) => s)?.weekStart;
+  const title = `${region.label} 한나절 코스 | AI가 든 곳으로 짠 하루`;
+  const desc = `${region.label}에서 AI 여러 곳이 함께 든 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;
+  const indexable = (b.course?.stops.length ?? 0) >= 2;
+  return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} {...o} {...b} /></Layout>, 200, "public, max-age=300, s-maxage=1800");
+};
+app.get("/kr/:slug", regionRoute("kr"));
+app.get("/jp/:slug", regionRoute("jp"));
+
+app.get("/ics/:mode/:file", async (c) => {
+  const mode = c.req.param("mode") === "jp" ? "jp" : "kr";
+  const slug = c.req.param("file").replace(/\.ics$/, "");
+  const { regions, error } = await loadRegions(c, mode);
+  const region = regions.find((r) => r.slug === slug);
+  if (error || !region) return c.text("not found", 404);
+  const o = parseOpts(c, mode, region);
+  const b = await build(c.env, mode, region, o.plan, o.spa);
+  const stops = b.course?.stops ?? [];
+  if (stops.length < 2) return c.text("코스가 없습니다", 404);
+  const week = Object.values(b.snaps).find((s) => s)?.weekStart ?? "";
+  const ics = buildIcs({
+    calName: `${region.label} 한나절`,
+    date: o.date,
+    host: new URL(c.req.url).host,
+    now: new Date(),
+    stops: stops.map((s) => ({
+      time: s.slot.time,
+      durMin: s.slot.durMin,
+      summary: `${s.slot.label}: ${s.place.name}`,
+      location: s.place.name,
+      url: mapsSearchUrl({ name: s.place.name, placeId: s.geo?.placeId }),
+      desc: `한나절 · AI 답변에 나온 곳(품질 보증 아님) · 출처: GenRank.com${week ? ` · ${week} 주 측정` : ""}`,
+    })),
+  });
+  return new Response(ics, {
+    headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="hannajeol-${mode}-${slug}.ics"`, "Cache-Control": "public, max-age=600" },
+  });
+});
+
+app.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${new URL(c.req.url).origin}/sitemap.xml\n`));
+
+app.get("/sitemap.xml", async (c) => {
+  const origin = new URL(c.req.url).origin;
+  const urls = [`${origin}/`, `${origin}/jp`];
+  for (const mode of ["kr", "jp"] as Mode[]) {
+    const { regions } = await loadRegions(c, mode);
+    for (const r of regions) urls.push(`${origin}/${mode}/${r.slug}`);
+  }
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`;
+  return new Response(body, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+});
+
+app.get("/api/health", (c) => c.json({ ok: true }));
+
+app.notFound((c) => {
+  const u = new URL(c.req.url);
+  return page(c, <Layout title="찾을 수 없는 페이지 | 한나절" description="없는 페이지입니다." path={u.pathname} origin={u.origin} noindex><ErrorPage title="없는 페이지입니다" body="주소를 확인하거나 처음으로 돌아가세요." /></Layout>, 404);
+});
+
+export const onRequest: PagesFunction<Env> = (ctx) =>
+  app.fetch(ctx.request, ctx.env, {
+    waitUntil: (p) => ctx.waitUntil(p),
+    passThroughOnException: () => ctx.passThroughOnException(),
+    props: {},
+  });

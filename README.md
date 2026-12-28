@@ -1,19 +1,47 @@
-# 빈틈레이더
+# 한나절
 
-GenRank.com 개발·영상 공모전 2027 (개발 트랙) 출품작.
-업종·지역별 AI 추천 진단(①)과 AI 추천 빈자리 지도(③)를 하나로 묶은 서비스입니다.
+여러 AI가 이번 측정에서 함께 든 카페·식당·온천으로 짠 하루 코스. 지역(국내 84곳·일본 170곳)을 고르면 시간대 칸마다 장소를 고르고, 이동 거리가 짧은 조합으로 순서를 정해 지도 경로 링크와 캘린더 파일(.ics)을 만듭니다.
 
-데이터 출처: GenRank.com (화면마다 측정 주와 함께 표기)
+데이터 출처: GenRank.com (화면마다 측정 주와 원 페이지 링크를 표기)
 
-## 구성
-- 프런트: Vite + React + TypeScript
-- 서버: Cloudflare Pages Functions (Hono), API 키는 서버 환경변수로만 사용
-- 캐시: Cloudflare Workers KV (TTL 7일)
+## 동작
+1. GenRank에서 지역×업종 질문 결과를 받아 AI별 답에 나온 장소를 모읍니다. 여러 AI가 함께 든 곳이 앞섭니다.
+2. 칸(카페 → 점심 → 온천 → 오후 카페 → 저녁)마다 상위 3곳을 후보로 둡니다.
+3. 후보의 위치를 구글 Places 텍스트 검색으로 한 번 조회해(ID·좌표만) 7일간 저장합니다.
+4. 칸 순서를 지키는 조합 중 직선거리 합계가 짧은 것을 고릅니다. 언급한 AI가 한 종 적은 후보는 2km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리입니다.
+5. 구글 지도 링크(키 불필요)와 .ics를 만듭니다.
+
+AI 추천을 품질·판매 순위처럼 표현하지 않으며, 모델별 비교 화면은 없습니다.
+
+## 쓰는 API
+GenRank API v2 (`https://www.genrank.com/api/v2`, 서버에서만 Bearer 키 사용)
+- `GET /regions?language=ko|ja`
+- `GET /questions/{slug}/results?language=ko|ja` (슬러그: `places-cafes--busan`, `places-bathhouses--jp-akita` 형식)
+
+Google Places API (New)
+- `POST https://places.googleapis.com/v1/places:searchText` (필드 마스크 `places.id,places.location`)
+- 지도 링크는 Maps URLs(키 불필요). 지도 화면은 직접 그리지 않습니다.
+
+## 서버·저장
+- Cloudflare Pages Functions + Hono JSX 서버 렌더링(첫 HTML에 내용 포함). 브라우저 쪽 스크립트 없음.
+- Workers KV에 응답 요약(GenRank 7일)과 장소 ID·좌표(7일)를 저장합니다. 저장소에는 데이터 파일을 넣지 않습니다.
+- 하루 호출 상한을 KV로 셉니다: GenRank 80건, 구글 120건(환경변수 `GENRANK_DAILY_LIMIT`, `GOOGLE_DAILY_LIMIT`로 변경). 한도에 닿으면 오류 안내 또는 거리 미반영 코스로 대체합니다.
+- API 키는 서버 환경변수에만 있고 화면·응답·저장소에 나오지 않습니다.
+
+## 주소
+- `/`, `/jp`: 지역 목록
+- `/kr/{지역}`, `/jp/{지역}`: 코스 (`?plan=half|full&spa=0|1&d=YYYY-MM-DD`)
+- `/ics/{kr|jp}/{지역}.ics`: 캘린더 파일
+- `/sitemap.xml`, `/robots.txt`
 
 ## 실행
     npm install
-    cp .dev.vars.example .dev.vars   # 키 입력
-    npm run build && npm run preview
+    cp .dev.vars.example .dev.vars   # GENRANK_API_KEY, GOOGLE_MAPS_API_KEY 입력
+    npm run dev                      # http://localhost:8788
+    npm test                         # 코스 엔진·링크·캘린더 단위 테스트
+    npm run typecheck
+
+배포 전: `npx wrangler kv namespace create CACHE` 후 `wrangler.toml`의 `[[kv_namespaces]]`에 id를 채우고, Pages 환경변수에 두 키를 등록합니다.
 
 ## AI 도구 사용 내역
-- Claude (Anthropic): 기획, 코드 작성 보조. (사용 범위는 제출 전 구체적으로 갱신)
+- Claude (Anthropic): 기획, 코드 작성 보조. 코드는 제출자가 검토·실행하며 서비스 안에서 AI 모델을 호출하지 않습니다.

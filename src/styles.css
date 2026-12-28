@@ -1,7 +1,0 @@
-:root { font-family: system-ui, "Noto Sans KR", sans-serif; color: #1a1a1a; }
-body { margin: 0; background: #f7f7f5; }
-.app { max-width: 720px; margin: 0 auto; padding: 16px; }
-header { display: flex; justify-content: space-between; align-items: center; }
-nav button { padding: 8px 14px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
-nav button.on { background: #1a1a1a; color: #fff; }
-footer { margin-top: 32px; font-size: 12px; color: #666; }

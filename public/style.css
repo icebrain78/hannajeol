@@ -1,0 +1,41 @@
+:root{--paper:#f5f1e8;--ink:#1c1a16;--mute:#625c51;--rule:#cdc5b3;--accent:#9c3a25}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:40rem;margin:0 auto;padding:1.25rem 1rem 4rem}
+a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:.2em}
+a:hover{color:var(--accent)}
+a:focus-visible,select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2{font-family:"Noto Serif KR","Nanum Myeongjo","Batang",serif;line-height:1.3;margin:0}
+.brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:.5rem}
+.brand a{font-family:"Noto Serif KR","Nanum Myeongjo","Batang",serif;font-weight:700;font-size:1.25rem;text-decoration:none}
+.brand nav a{font:inherit;font-size:.95rem;font-weight:400;margin-left:1rem;text-decoration:underline}
+.brand nav a[aria-current]{text-decoration-thickness:2px;font-weight:700}
+.lead{font-size:1.15rem;margin:1.5rem 0 .5rem}
+h1{font-size:1.9rem;margin-top:1.5rem}
+.sub{color:var(--mute);margin:.4rem 0 1.25rem;font-size:.95rem}
+.regions{columns:2 9rem;column-gap:1.5rem;list-style:none;padding:0;margin:.5rem 0 1.5rem}
+.regions li{break-inside:avoid;padding:.15rem 0}
+h2.sec{font-size:1.1rem;margin:1.75rem 0 .25rem;border-bottom:1px solid var(--rule);padding-bottom:.25rem}
+form.opts{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:end;margin:0 0 1rem;font-size:.95rem}
+form.opts label{display:flex;flex-direction:column;gap:.15rem;color:var(--mute)}
+select,input[type=date]{font:inherit;color:var(--ink);background:#fffdf8;border:1px solid var(--ink);border-radius:2px;padding:.3rem .5rem;min-height:2.5rem}
+button,.btn{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:2px;padding:.35rem .9rem;min-height:2.5rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.main{background:var(--ink);color:var(--paper)}
+.btn.main:hover{background:var(--accent);border-color:var(--accent)}
+ol.course{list-style:none;padding:0;margin:0;border-bottom:1px solid var(--rule)}
+ol.course>li{display:grid;grid-template-columns:3.4rem 1fr;gap:0 .9rem;border-top:1px solid var(--rule);padding:1rem 0}
+.t{font-variant-numeric:tabular-nums;font-weight:700;padding-top:.2rem}
+.slot{margin:0;font-size:.85rem;color:var(--mute)}
+ol.course h2{font-size:1.25rem;margin:.1rem 0 .25rem}
+.meta,.alts{margin:.15rem 0;font-size:.9rem;color:var(--mute)}
+.acts{margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.95rem}
+.leg{margin:0 0 0 4.3rem;padding:.35rem 0;font-size:.85rem;color:var(--mute);border-top:1px dashed var(--rule)}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.25rem 0}
+.note{font-size:.9rem;color:var(--mute);margin:.75rem 0}
+.state{border:1px solid var(--ink);padding:1rem;margin:1.5rem 0}
+.state h2{font-size:1.1rem;margin-bottom:.4rem}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.85rem;color:var(--mute)}
+footer p{margin:.3rem 0}
+@media (min-width:40rem){h1{font-size:2.3rem}}
