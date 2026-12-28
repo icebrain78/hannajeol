@@ -84,7 +84,7 @@ const unavailable = (c: Context, code: string) =>
     <Layout title="잠시 뒤 다시 열어 주세요 | 한나절" description="데이터를 불러오지 못했습니다." path={new URL(c.req.url).pathname} origin={new URL(c.req.url).origin} noindex>
       <ErrorPage
         title="데이터를 불러오지 못했습니다"
-        body={code === "BUDGET" || code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED" ? "오늘 GenRank 호출 한도에 도달했습니다. 내일 다시 열어 주세요." : "GenRank 응답을 받지 못했습니다. 잠시 뒤 다시 열어 주세요."}
+        body={code === "BUDGET" || code === "RATE_LIMITED" || code === "QUOTA_EXCEEDED" ? "오늘 GenRank 호출 한도에 도달했습니다. 내일 다시 열어 주세요." : `GenRank 응답을 받지 못했습니다. 잠시 뒤 다시 열어 주세요. (오류 코드: ${code})`}
       />
     </Layout>,
     503,
