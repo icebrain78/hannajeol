@@ -29,10 +29,16 @@ Google Places API (New)
 - API 키는 서버 환경변수에만 있고 화면·응답·저장소에 나오지 않습니다.
 
 ## 주소
-- `/`, `/jp`: 지역 목록
+- `/`, `/jp`: 지도(가능한 곳은 색, 없는 곳은 회색)와 지역 목록
+- `/map/kr/{시도}`, `/map/jp-area/{권역}`, `/map/jp/{현}`: 확대 지도·도시 목록
 - `/kr/{지역}`, `/jp/{지역}`: 코스 (`?plan=half|full&spa=0|1&d=YYYY-MM-DD`)
 - `/ics/{kr|jp}/{지역}.ics`: 캘린더 파일
 - `/sitemap.xml`, `/robots.txt`
+
+## 지도 경계 데이터
+- 한국: 통계청 SGIS(공공누리 제1유형), [vuski/admdongkor](https://github.com/vuski/admdongkor) ver20260201 (CC BY 4.0)
+- 일본: 地球地図日本, [dataofjapan/land](https://github.com/dataofjapan/land)
+- `scripts/build-maps.py`가 단순화해 `functions/_lib/geo.json`을 만듭니다. 일부 먼 섬은 생략합니다.
 
 ## 실행
     npm install

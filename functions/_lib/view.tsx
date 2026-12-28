@@ -6,6 +6,7 @@ import { PENALTY_KM_PER_MODEL } from "./course";
 import type { RegionLite, Snapshot } from "./genrank";
 import { SITE } from "./genrank";
 import { mapsDirUrl, mapsSearchUrl } from "./links";
+import { Credit, JpMap, KrMap } from "./maps";
 
 export const MODE_LABEL: Record<Mode, string> = { kr: "국내", jp: "일본" };
 
@@ -66,22 +67,27 @@ export function Home(props: { mode: Mode; regions: RegionLite[] }) {
     <main>
       <p class="lead">
         {props.mode === "kr"
-          ? "여러 AI가 이번 주 함께 든 곳으로 짠 하루 코스입니다. 지역을 고르세요."
-          : "일본어로 물었을 때 AI가 든 곳으로 짠 일본 도시 코스입니다. 지역을 고르세요."}
+          ? "여러 AI가 이번 주 함께 든 곳으로 짠 하루 코스입니다. 지도에서 지역을 고르세요."
+          : "일본어로 물었을 때 AI가 든 곳으로 짠 일본 도시 코스입니다. 지도에서 지역을 고르세요."}
       </p>
       {props.mode === "jp" ? <p class="note">일본은 월 1회 측정이라 최신 주와 시차가 있을 수 있습니다. 장소 이름은 일본어 원문입니다.</p> : null}
-      {major.length ? (
-        <>
-          <h2 class="sec">{props.mode === "kr" ? "시·도" : "주요 도시"}</h2>
-          {list(major)}
-        </>
-      ) : null}
-      {minor.length ? (
-        <>
-          <h2 class="sec">{props.mode === "kr" ? "시·군·구" : "도시"}</h2>
-          {list(minor)}
-        </>
-      ) : null}
+      {props.mode === "kr" ? <KrMap regions={props.regions} /> : <JpMap regions={props.regions} />}
+      <details class="all">
+        <summary>이름 목록으로 고르기 ({props.regions.length}곳)</summary>
+        {major.length ? (
+          <>
+            <h2 class="sec">{props.mode === "kr" ? "시·도" : "주요 도시"}</h2>
+            {list(major)}
+          </>
+        ) : null}
+        {minor.length ? (
+          <>
+            <h2 class="sec">{props.mode === "kr" ? "시·군·구" : "도시"}</h2>
+            {list(minor)}
+          </>
+        ) : null}
+      </details>
+      <Credit mode={props.mode} />
     </main>
   );
 }

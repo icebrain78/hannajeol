@@ -39,3 +39,20 @@ ol.course h2{font-size:1.25rem;margin:.1rem 0 .25rem}
 footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.85rem;color:var(--mute)}
 footer p{margin:.3rem 0}
 @media (min-width:40rem){h1{font-size:2.3rem}}
+.map{display:block;width:100%;height:auto;max-height:85vh;margin:.5rem 0 1rem}
+.map path{stroke:var(--paper);stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.map a.on path{fill:var(--accent);cursor:pointer}
+.map a.on:hover path,.map a.on:focus-visible path{fill:var(--ink)}
+.map a.on:focus-visible{outline:none}
+.map g.off path{fill:#ddd7c8}
+.map text{font-size:var(--fs);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.map text.on{fill:#fffdf8;font-weight:700;stroke:var(--accent);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.map text.off{fill:#8b8475}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .4rem;font-size:.9rem;color:var(--mute);margin:.75rem 0 0}
+.key{display:inline-block;width:.9rem;height:.9rem;background:var(--accent)}
+.key.off{background:#ddd7c8;margin-left:.8rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:1rem 0}
+.chips a{display:inline-block;border:1px solid var(--ink);border-radius:2px;padding:.35rem .8rem;text-decoration:none}
+details.all{margin:1.5rem 0;border-top:1px solid var(--rule);padding-top:.75rem}
+details.all summary{cursor:pointer;min-height:2.5rem}
+.credit{font-size:.8rem;color:var(--mute)}

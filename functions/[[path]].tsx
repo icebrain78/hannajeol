@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { JpAreaMap, jpArea, JpPref, KrAreaMap, jpInPref, krArea, mapPaths, prefName } from "./_lib/maps";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { AppError } from "./_lib/cache";
@@ -101,13 +102,49 @@ const home = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
 app.get("/", home("kr"));
 app.get("/jp", home("jp"));
 
+const notFoundRegion = (c: Context, mode: Mode) => {
+  const u = new URL(c.req.url);
+  return page(c, <Layout title="찾을 수 없는 지역 | 한나절" description="없는 지역입니다." path={u.pathname} origin={u.origin} noindex mode={mode}><ErrorPage title="없는 지역입니다" body="지도에서 지역을 다시 골라 주세요." /></Layout>, 404);
+};
+
+app.get("/map/kr/:slug", async (c) => {
+  const u = new URL(c.req.url);
+  const slug = c.req.param("slug");
+  const area = krArea(slug);
+  if (!area) return notFoundRegion(c, "kr");
+  const { regions, error } = await loadRegions(c, "kr");
+  if (error) return unavailable(c, error);
+  return page(c, <Layout title={`${area.name} 코스 지도 | 한나절`} description={`${area.name}에서 하루 코스를 짤 수 있는 시·군·구를 지도에서 고르세요. 출처: GenRank.com`} path={u.pathname} origin={u.origin} mode="kr"><KrAreaMap slug={slug} regions={regions} /></Layout>);
+});
+
+app.get("/map/jp-area/:area", async (c) => {
+  const u = new URL(c.req.url);
+  const key = c.req.param("area");
+  const area = jpArea(key);
+  if (!area) return notFoundRegion(c, "jp");
+  const { regions, error } = await loadRegions(c, "jp");
+  if (error) return unavailable(c, error);
+  return page(c, <Layout title={`일본 ${area.name} 코스 지도 | 한나절`} description={`일본 ${area.name}에서 하루 코스를 짤 수 있는 도시를 지도에서 고르세요. 출처: GenRank.com`} path={u.pathname} origin={u.origin} mode="jp"><JpAreaMap area={key} regions={regions} /></Layout>);
+});
+
+app.get("/map/jp/:id", async (c) => {
+  const u = new URL(c.req.url);
+  const id = Number(c.req.param("id"));
+  const name = prefName(id);
+  if (!name) return notFoundRegion(c, "jp");
+  const { regions, error } = await loadRegions(c, "jp");
+  if (error) return unavailable(c, error);
+  if (!jpInPref(id, regions).length) return notFoundRegion(c, "jp");
+  return page(c, <Layout title={`일본 ${name} 코스 도시 | 한나절`} description={`일본 ${name}에서 하루 코스를 짤 수 있는 도시 목록. 출처: GenRank.com`} path={u.pathname} origin={u.origin} mode="jp"><JpPref id={id} regions={regions} /></Layout>);
+});
+
 const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
   const u = new URL(c.req.url);
   const { regions, error } = await loadRegions(c, mode);
   if (error) return unavailable(c, error);
   const region = regions.find((r) => r.slug === c.req.param("slug"));
   if (!region) {
-    return page(c, <Layout title="찾을 수 없는 지역 | 한나절" description="없는 지역입니다." path={u.pathname} origin={u.origin} noindex mode={mode}><ErrorPage title="없는 지역입니다" body="목록에서 지역을 다시 골라 주세요." /></Layout>, 404);
+    return notFoundRegion(c, mode);
   }
   const o = parseOpts(c, mode, region);
   const b = await build(c.env, mode, region, o.plan, o.spa);
@@ -154,7 +191,7 @@ app.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${new UR
 
 app.get("/sitemap.xml", async (c) => {
   const origin = new URL(c.req.url).origin;
-  const urls = [`${origin}/`, `${origin}/jp`];
+  const urls = [`${origin}/`, `${origin}/jp`, ...mapPaths().map((p) => origin + p)];
   for (const mode of ["kr", "jp"] as Mode[]) {
     const { regions } = await loadRegions(c, mode);
     for (const r of regions) urls.push(`${origin}/${mode}/${r.slug}`);
