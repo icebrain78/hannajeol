@@ -2,8 +2,6 @@ name = "hannajeol"
 pages_build_output_dir = "public"
 compatibility_date = "2026-12-01"
 
-# 배포 전 KV 네임스페이스를 만들고 id를 채우세요:
-#   npx wrangler kv namespace create CACHE
-# [[kv_namespaces]]
-# binding = "CACHE"
-# id = "<여기에 id>"
+[[kv_namespaces]]
+binding = "CACHE"
+id = "7569b8e5f99a4fb18378aa4dcf984071"
