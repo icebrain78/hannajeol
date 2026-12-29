@@ -73,7 +73,15 @@ export function Home(props: { mode: Mode; regions: RegionLite[] }) {
         <div>
           <p class="eyebrow">{props.mode === "kr" ? "GenRank.com 데이터로 짠 코스" : "GenRank.com 일본어 데이터로 짠 코스"}</p>
           <h1>
-            {props.mode === "kr" ? "AI가 함께 추천한 곳으로" : "일본 AI 답에 나온"}
+            {props.mode === "kr" ? (
+              <>
+                AI가 함께
+                <br />
+                추천한 곳으로
+              </>
+            ) : (
+              "일본 AI 답에 나온"
+            )}
             <br />
             {props.mode === "kr" ? "짠 하루 코스." : "도시 코스."}
           </h1>

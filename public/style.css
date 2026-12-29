@@ -114,5 +114,5 @@ footer p{margin:.25rem 0}
 h1{font-size:2.4rem}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.5rem;align-items:start}
 .hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:2.5rem;align-items:start}
-.hero h1{font-size:2.9rem}
+.hero h1{font-size:2.9rem;word-break:keep-all}
 }
