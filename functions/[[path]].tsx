@@ -26,10 +26,11 @@ const page = (c: Context, node: unknown, status: 200 | 404 | 503 = 200, cache = 
 function parseOpts(c: Context, mode: Mode, region: RegionLite) {
   const plan: Plan = c.req.query("plan") === "full" ? "full" : "half";
   const hasSpa = region.cats.includes("places-bathhouses");
-  const spa = hasSpa && (c.req.query("spa") ?? (mode === "jp" ? "1" : "0")) === "1";
+  const q = c.req.query("spa");
+  const spa = hasSpa && (q ?? (mode === "jp" ? "1" : "0")) === "1";
   const dq = c.req.query("d") ?? "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dq) ? dq : nextSaturday(new Date(), TZ[mode]);
-  return { plan, spa, spaAuto: c.req.query("spa") === undefined, date };
+  return { plan, spa, spaAuto: q === undefined || q === "auto", date };
 }
 
 interface Built {
@@ -41,6 +42,7 @@ interface Built {
   weather: Weather | null;
   closed: string[];
   statusChecked: boolean;
+  penaltyKm: number;
 }
 
 interface BuildOpts {
@@ -108,7 +110,7 @@ async function build(env: Env, mode: Mode, region: RegionLite, o: BuildOpts): Pr
     course = choose();
     statusChecked = false;
   }
-  return { course, snaps, geoLimited: geoMiss > 0 && !env.GOOGLE_MAPS_API_KEY, errors, spa, weather, closed, statusChecked };
+  return { course, snaps, geoLimited: geoMiss > 0 && !env.GOOGLE_MAPS_API_KEY, errors, spa, weather, closed, statusChecked, penaltyKm: penalty };
 }
 
 async function loadRegions(c: Context<{ Bindings: Env }>, mode: Mode) {
@@ -194,7 +196,7 @@ const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
   const title = `${region.label} 한나절 코스 | AI가 든 곳으로 짠 하루`;
   const desc = `${region.label}에서 AI 여러 곳이 함께 든 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;
   const indexable = (b.course?.stops.length ?? 0) >= 2;
-  return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} plan={o.plan} date={o.date} tour={tour} {...b} /></Layout>, 200, "private, no-cache");
+  return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} plan={o.plan} spaAuto={o.spaAuto} date={o.date} tour={tour} {...b} /></Layout>, 200, "private, no-cache");
 };
 app.get("/kr/:slug", regionRoute("kr"));
 app.get("/jp/:slug", regionRoute("jp"));

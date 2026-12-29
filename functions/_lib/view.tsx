@@ -2,7 +2,6 @@
 import type { Child } from "hono/jsx";
 import type { Mode } from "./cache";
 import type { CoursePlan, Plan } from "./course";
-import { PENALTY_KM_PER_MODEL } from "./course";
 import type { RegionLite, Snapshot } from "./genrank";
 import { SITE } from "./genrank";
 import { mapsDirUrl, mapsSearchUrl } from "./links";
@@ -110,6 +109,8 @@ export interface RegionViewProps {
   region: RegionLite;
   plan: Plan;
   spa: boolean;
+  spaAuto: boolean;
+  penaltyKm: number;
   date: string;
   course: CoursePlan | null;
   snaps: Record<string, Snapshot | null>;
@@ -125,7 +126,7 @@ export function RegionPage(p: RegionViewProps) {
   const lang = p.mode === "jp" ? "ja" : "ko";
   const stops = p.course?.stops ?? [];
   const okAi = Math.max(0, ...Object.values(p.snaps).map((s) => s?.modelsOk ?? 0));
-  const qs = (o: Record<string, string>) => new URLSearchParams({ plan: p.plan, spa: p.spa ? "1" : "0", d: p.date, ...o }).toString();
+  const qs = (o: Record<string, string>) => new URLSearchParams({ plan: p.plan, spa: p.spaAuto && p.mode === "kr" ? "auto" : p.spa ? "1" : "0", d: p.date, ...o }).toString();
   const dir = mapsDirUrl(stops.map((s) => ({ name: s.place.name, placeId: s.geo?.placeId })));
   const weeks = [...new Set(Object.values(p.snaps).filter((s): s is Snapshot => !!s).map((s) => s.weekStart))];
   const used = [...new Set(stops.map((s) => s.slot.cat))];
@@ -178,8 +179,9 @@ export function RegionPage(p: RegionViewProps) {
           <label>
             온천·사우나
             <select name="spa">
-              <option value="1" selected={p.spa}>넣기</option>
-              <option value="0" selected={!p.spa}>빼기</option>
+              {p.mode === "kr" ? <option value="auto" selected={p.spaAuto}>비 오면 넣기</option> : null}
+              <option value="1" selected={p.spa && !(p.spaAuto && p.mode === "kr")}>넣기</option>
+              <option value="0" selected={!p.spa && !(p.spaAuto && p.mode === "kr")}>빼기</option>
             </select>
           </label>
         ) : null}
@@ -284,7 +286,7 @@ export function RegionPage(p: RegionViewProps) {
             </p>
             <p class="note">
               {p.course?.optimized
-                ? `같은 칸의 상위 후보 중 직선거리 합계가 짧은 조합을 골랐습니다(합계 약 ${p.course.totalKm!.toFixed(1)}km). 언급한 AI가 한 종 적은 후보는 ${PENALTY_KM_PER_MODEL}km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리 기준입니다.`
+                ? `같은 칸의 상위 후보 중 직선거리 합계가 짧은 조합을 골랐습니다(합계 약 ${p.course.totalKm!.toFixed(1)}km). 언급한 AI가 한 종 적은 후보는 ${p.penaltyKm}km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리 기준입니다.`
                 : p.geoLimited
                   ? "오늘의 위치 조회 한도에 도달해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."
                   : "일부 장소의 위치를 찾지 못해 이동 거리는 반영하지 못했고, AI 언급이 많은 순으로 짰습니다."}
