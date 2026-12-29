@@ -1,6 +1,6 @@
 # 한나절
 
-여러 AI가 이번 측정에서 함께 든 카페·식당·온천으로 짠 하루 코스. 지역(국내 84곳·일본 170곳)을 고르면 시간대 칸마다 장소를 고르고, 이동 거리가 짧은 조합으로 순서를 정해 지도 경로 링크와 캘린더 파일(.ics)을 만듭니다.
+여러 AI가 이번 측정에서 함께 든 카페·식당·온천으로 짠 하루 코스. 지역(국내 75곳·일본 155곳)을 고르면 시간대 칸마다 장소를 고르고, 이동 거리가 짧은 조합으로 순서를 정해 지도 경로 링크와 캘린더 파일(.ics)을 만듭니다.
 
 데이터 출처: GenRank.com (화면마다 측정 주와 원 페이지 링크를 표기)
 
@@ -32,7 +32,8 @@ Google Places API (New)
 ## 서버·저장
 - Cloudflare Pages Functions + Hono JSX 서버 렌더링(첫 HTML에 내용 포함). 브라우저 쪽 스크립트 없음.
 - Workers KV에 응답 요약(GenRank 7일)과 장소 ID·좌표(7일)를 저장합니다. 저장소에는 데이터 파일을 넣지 않습니다.
-- 하루 호출 상한을 KV로 셉니다: GenRank 80건, 구글 120건(환경변수 `GENRANK_DAILY_LIMIT`, `GOOGLE_DAILY_LIMIT`로 변경). 한도에 닿으면 오류 안내 또는 거리 미반영 코스로 대체합니다.
+- 호출이 실패하거나 상한에 닿으면 GenRank 결과는 지난 저장분(최대 8주)을 측정 주와 함께 보여줍니다.
+- 하루 호출 상한을 KV로 셉니다: GenRank 900건(`wrangler.toml`), 구글 120건(환경변수 `GENRANK_DAILY_LIMIT`, `GOOGLE_DAILY_LIMIT`로 변경). 저장분이 없으면 오류 코드 안내 또는 거리 미반영 코스로 대체합니다.
 - API 키는 서버 환경변수에만 있고 화면·응답·저장소에 나오지 않습니다.
 
 ## 주소
@@ -49,12 +50,12 @@ Google Places API (New)
 
 ## 실행
     npm install
-    cp .dev.vars.example .dev.vars   # GENRANK_API_KEY, GOOGLE_MAPS_API_KEY 입력
+    cp .dev.vars.example .dev.vars   # GENRANK_API_KEY, GOOGLE_MAPS_API_KEY, TOUR_API_KEY 입력
     npm run dev                      # http://localhost:8788
     npm test                         # 코스 엔진·링크·캘린더 단위 테스트
     npm run typecheck
 
-배포 전: `npx wrangler kv namespace create CACHE` 후 `wrangler.toml`의 `[[kv_namespaces]]`에 id를 채우고, Pages 환경변수에 두 키를 등록합니다.
+배포 전: `npx wrangler kv namespace create CACHE` 후 `wrangler.toml`의 `[[kv_namespaces]]`에 id를 채우고, Pages 환경변수에 세 키를 등록합니다.
 
 ## AI 도구 사용 내역
 - Claude (Anthropic): 기획, 코드 작성 보조. 코드는 제출자가 검토·실행하며 서비스 안에서 AI 모델을 호출하지 않습니다.

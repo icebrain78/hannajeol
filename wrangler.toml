@@ -7,5 +7,5 @@ binding = "CACHE"
 id = "7569b8e5f99a4fb18378aa4dcf984071"
 
 [vars]
-# GenRank 자체 한도(기본 100/일, 참가 등록 후 1,000/일)가 최종 상한이다
-GENRANK_DAILY_LIMIT = "200"
+# 개발 트랙 한도(1,000/일)보다 낮게 둔다
+GENRANK_DAILY_LIMIT = "900"
