@@ -324,14 +324,13 @@ function TourList(props: { title: string; items: TourItem[] }) {
           <li>
             <a href={mapsSearchUrl({ name: `${t.title} ${t.addr}`.trim() })} rel="noopener">
               <span class={t.noCrop ? "thumb fit" : "thumb"}>
-                {t.img ? <img src={t.img} alt="" loading="lazy" decoding="async" /> : <Icon name="pin" size={28} />}
+                {t.img ? <img src={t.img} alt="" loading="lazy" decoding="async" /> : <Icon name="pin" size={20} />}
               </span>
               <span class="info">
                 <strong>{t.title}</strong>
-                {t.period ? <span class="when">{t.period}</span> : null}
-                <span class="where">
-                  <Icon name="pin" size={14} />
-                  {t.addr.split(" ").slice(0, 2).join(" ")} {t.km.toFixed(1)}km
+                <span>
+                  {t.period ? <b>{t.period}</b> : null}
+                  {t.addr.split(" ")[1] ?? ""} {t.km.toFixed(1)}km
                 </span>
               </span>
             </a>
