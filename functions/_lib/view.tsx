@@ -197,7 +197,7 @@ export function RegionPage(p: RegionViewProps) {
           <h2>코스를 짤 만큼 답이 모이지 않았습니다</h2>
           <p>
             {p.errors.length
-              ? "GenRank 데이터를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요."
+              ? `GenRank 데이터를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요. (오류 코드: ${[...new Set(p.errors)].join(", ")})`
               : "이 지역은 이번 측정에서 카페·식당 답이 충분하지 않습니다. 다른 지역을 골라 보세요."}
           </p>
           <p><a href={p.mode === "kr" ? "/" : "/jp"}>지역 목록으로</a></p>
