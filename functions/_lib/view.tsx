@@ -222,7 +222,7 @@ export function RegionPage(p: RegionViewProps) {
                       </p>
                       {s.place.trials4w ? (
                         <p class="trend">
-                          {s.place.answers4w <= s.place.models ? <b>최근 4주 중 이번 주에 처음 나옴</b> : `최근 4주 답 ${s.place.trials4w}개 중 ${s.place.answers4w}개에 나옴`}
+                          {(s.place.answers4w ?? 0) <= s.place.models ? <b>최근 4주 중 이번 주에 처음 나옴</b> : `최근 4주 답 ${s.place.trials4w}개 중 ${s.place.answers4w}개에 나옴`}
                         </p>
                       ) : null}
                       {s.alts.length ? (
