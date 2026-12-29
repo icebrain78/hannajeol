@@ -81,4 +81,5 @@ const ev = [
 ];
 assert.deepEqual(nearby(ev, { lat: 35.1, lng: 129.0 }, 30, "2027-01-02").map((x) => x.title), ["안"]);
 
+assert.equal(pickWeather({ ...daily, weather_code: [73] }, "2027-01-02")?.sky, "snow");
 console.log("모든 테스트 통과");

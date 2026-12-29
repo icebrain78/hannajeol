@@ -38,9 +38,9 @@ export async function fetchWeather(env: Env, lat: number, lng: number, date: str
     const lo = lng.toFixed(1);
     const { data } = await cached<Daily>(
       env,
-      `wx:${la},${lo}`,
+      `wx2:${la},${lo}`,
       async () => {
-        const q = new URLSearchParams({ latitude: la, longitude: lo, daily: "precipitation_probability_max,temperature_2m_max,temperature_2m_min", timezone: "auto", forecast_days: "16" });
+        const q = new URLSearchParams({ latitude: la, longitude: lo, daily: "weather_code,precipitation_probability_max,temperature_2m_max,temperature_2m_min", timezone: "auto", forecast_days: "16" });
         const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
         if (!res.ok) throw new Error(`weather ${res.status}`);
         return ((await res.json()) as { daily: Daily }).daily;

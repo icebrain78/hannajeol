@@ -4,6 +4,7 @@ import type { Mode } from "./cache";
 import type { CoursePlan, Plan } from "./course";
 import type { RegionLite, Snapshot } from "./genrank";
 import { SITE } from "./genrank";
+import { Icon, SKY_LABEL } from "./icons";
 import { mapsDirUrl, mapsSearchUrl } from "./links";
 import type { TourItem, Weather } from "./parse";
 import { Credit, JpMap, KrMap } from "./maps";
@@ -144,20 +145,34 @@ export function RegionPage(p: RegionViewProps) {
       </div>
 
       {p.weather ? (
-        <p class="weather">
-          <b>{p.date.slice(5).replace("-", ".")} 예보</b> 비 확률 {p.weather.rainPct}% · {Math.round(p.weather.tMin)}~{Math.round(p.weather.tMax)}℃
-          {p.weather.rainy ? ` · 비가 예상돼 이동이 짧은 조합을 우선했습니다${p.spa && hasSpa ? " (온천·사우나 포함)" : ""}` : ""}
-          <span class="by">
-            <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a>
+        <div class="weather">
+          <div class="wx-sky">
+            <Icon name={p.weather.sky} size={36} />
+            <span>
+              <b>{Number(p.date.slice(5, 7))}월 {Number(p.date.slice(8, 10))}일</b>
+              {SKY_LABEL[p.weather.sky]}
+            </span>
+          </div>
+          <span class="wx-val" title="최저·최고 기온">
+            <Icon name="temp" />
+            <span class="sr">최저·최고 기온</span>
+            {Math.round(p.weather.tMin)}° / {Math.round(p.weather.tMax)}°
           </span>
-        </p>
+          <span class="wx-val" title="비·눈 올 확률">
+            <Icon name="drop" />
+            <span class="sr">비·눈 올 확률</span>
+            {p.weather.rainPct}%
+          </span>
+          {p.weather.rainy ? <span class="wx-tip">가까운 곳 위주{p.spa && hasSpa ? " · 온천 포함" : ""}</span> : null}
+          <a class="wx-by" href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a>
+        </div>
       ) : null}
 
       {p.tour.events.length || p.tour.spots.length ? (
-        <section class="panel tour">
-          <TourList title="이 날 근처에서 열리는 행사" items={p.tour.events} />
-          <TourList title="코스 가까운 볼거리" items={p.tour.spots} />
-          <p class="by">자료: 한국관광공사 TourAPI. 행사 일정은 바뀔 수 있습니다.</p>
+        <section class="tour">
+          <TourList title="이 날 근처 행사" items={p.tour.events} />
+          <TourList title="가까운 볼거리" items={p.tour.spots} />
+          <p class="by">자료·사진: 한국관광공사 TourAPI. 행사 일정은 바뀔 수 있습니다.</p>
         </section>
       ) : null}
 
@@ -304,11 +319,22 @@ function TourList(props: { title: string; items: TourItem[] }) {
   return (
     <div>
       <h2>{props.title}</h2>
-      <ul>
+      <ul class="cards">
         {props.items.map((t) => (
           <li>
-            <a href={mapsSearchUrl({ name: `${t.title} ${t.addr}`.trim() })} rel="noopener">{t.title}</a>
-            <span>{t.period ? `${t.period} · ` : ""}직선 {t.km.toFixed(1)}km</span>
+            <a href={mapsSearchUrl({ name: `${t.title} ${t.addr}`.trim() })} rel="noopener">
+              <span class={t.noCrop ? "thumb fit" : "thumb"}>
+                {t.img ? <img src={t.img} alt="" loading="lazy" decoding="async" /> : <Icon name="pin" size={28} />}
+              </span>
+              <span class="info">
+                <strong>{t.title}</strong>
+                {t.period ? <span class="when">{t.period}</span> : null}
+                <span class="where">
+                  <Icon name="pin" size={14} />
+                  {t.addr.split(" ").slice(0, 2).join(" ")} {t.km.toFixed(1)}km
+                </span>
+              </span>
+            </a>
           </li>
         ))}
       </ul>

@@ -6,12 +6,25 @@ export interface Weather {
   tMax: number;
   tMin: number;
   rainy: boolean;
+  sky: Sky;
+}
+
+export type Sky = "sun" | "partly" | "cloud" | "rain" | "snow";
+
+/** WMO 날씨 코드 → 아이콘 종류 */
+export function skyOf(code: number): Sky {
+  if (code <= 1) return "sun";
+  if (code === 2) return "partly";
+  if (code < 51) return "cloud";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  return "rain";
 }
 
 export const RAINY_PCT = 60;
 
 export interface Daily {
   time: string[];
+  weather_code?: (number | null)[];
   precipitation_probability_max: (number | null)[];
   temperature_2m_max: (number | null)[];
   temperature_2m_min: (number | null)[];
@@ -24,7 +37,7 @@ export function pickWeather(d: Daily, date: string): Weather | null {
   const tMax = d.temperature_2m_max[i];
   const tMin = d.temperature_2m_min[i];
   if (rainPct == null || tMax == null || tMin == null) return null;
-  return { rainPct, tMax, tMin, rainy: rainPct >= RAINY_PCT };
+  return { rainPct, tMax, tMin, rainy: rainPct >= RAINY_PCT, sky: skyOf(d.weather_code?.[i] ?? 3) };
 }
 
 export interface TourItem {
@@ -32,9 +45,14 @@ export interface TourItem {
   addr: string;
   km: number;
   period?: string;
+  img?: string;
+  noCrop?: boolean; // 공공누리 3유형(변경금지) 사진은 자르지 않는다
 }
 
 export interface RawTour {
+  firstimage?: string;
+  firstimage2?: string;
+  cpyrhtDivCd?: string;
   title?: string;
   addr1?: string;
   mapx?: string;
@@ -54,7 +72,8 @@ export function nearby(items: RawTour[], at: { lat: number; lng: number }, maxKm
     if (ymd && !(it.eventstartdate && it.eventenddate && it.eventstartdate <= ymd && ymd <= it.eventenddate)) continue;
     const km = haversineKm(at, { lat, lng });
     if (km > maxKm) continue;
-    out.push({ title: it.title, addr: it.addr1 ?? "", km, period: ymd ? `${md(it.eventstartdate!)}~${md(it.eventenddate!)}` : undefined });
+    const img = (it.firstimage || it.firstimage2 || "").replace(/^http:/, "https:");
+    out.push({ img: img.startsWith("https://") ? img : undefined, noCrop: it.cpyrhtDivCd === "Type3", title: it.title, addr: it.addr1 ?? "", km, period: ymd ? `${md(it.eventstartdate!)}~${md(it.eventenddate!)}` : undefined });
   }
   return out.sort((a, b) => a.km - b.km).slice(0, 3);
 }
