@@ -7,6 +7,8 @@ export interface Place {
   name: string;
   models: number;
   meanRank: number;
+  answers4w?: number;
+  trials4w?: number;
 }
 export interface Geo {
   placeId: string;
@@ -63,7 +65,7 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export function chooseCourse(slots: SlotDef[], pools: Record<string, Candidate[]>): CoursePlan {
+export function chooseCourse(slots: SlotDef[], pools: Record<string, Candidate[]>, penaltyKm = PENALTY_KM_PER_MODEL): CoursePlan {
   // 같은 종류 칸이 후보 수보다 많으면 뒤쪽 칸을 뺀다(같은 장소를 두 번 쓰지 않기 위해).
   const count: Record<string, number> = {};
   const active = slots.filter((s) => {
@@ -87,7 +89,7 @@ export function chooseCourse(slots: SlotDef[], pools: Record<string, Candidate[]
     const s = active[i];
     for (const cand of pools[s.cat]) {
       if (chosen.some((c) => c.place.id === cand.place.id)) continue;
-      let add = (maxModels[s.cat] - cand.place.models) * PENALTY_KM_PER_MODEL;
+      let add = (maxModels[s.cat] - cand.place.models) * penaltyKm;
       const prev = chosen[i - 1];
       if (prev?.geo && cand.geo) add += haversineKm(prev.geo, cand.geo);
       chosen[i] = cand;

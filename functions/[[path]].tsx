@@ -4,7 +4,9 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { AppError } from "./_lib/cache";
 import type { Env, Mode } from "./_lib/cache";
-import { chooseCourse, slotsFor } from "./_lib/course";
+import { chooseCourse, PENALTY_KM_PER_MODEL, slotsFor } from "./_lib/course";
+import { businessStatus, fetchTour, fetchWeather, reserveStatus } from "./_lib/extras";
+import type { Weather } from "./_lib/parse";
 import type { Candidate, CoursePlan, Plan, SlotDef } from "./_lib/course";
 import { CATS, fetchRegions, fetchSnapshot } from "./_lib/genrank";
 import type { RegionLite, Snapshot } from "./_lib/genrank";
@@ -27,7 +29,7 @@ function parseOpts(c: Context, mode: Mode, region: RegionLite) {
   const spa = hasSpa && (c.req.query("spa") ?? (mode === "jp" ? "1" : "0")) === "1";
   const dq = c.req.query("d") ?? "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dq) ? dq : nextSaturday(new Date(), TZ[mode]);
-  return { plan, spa, date };
+  return { plan, spa, spaAuto: c.req.query("spa") === undefined, date };
 }
 
 interface Built {
@@ -35,40 +37,78 @@ interface Built {
   snaps: Record<string, Snapshot | null>;
   geoLimited: boolean;
   errors: string[];
+  spa: boolean;
+  weather: Weather | null;
+  closed: string[];
+  statusChecked: boolean;
 }
 
-async function build(env: Env, mode: Mode, region: RegionLite, plan: Plan, spa: boolean): Promise<Built> {
-  const slots: SlotDef[] = slotsFor(plan, spa).filter((s) => region.cats.includes(s.cat));
-  const cats = [...new Set(slots.map((s) => s.cat))];
+interface BuildOpts {
+  plan: Plan;
+  spa: boolean;
+  spaAuto: boolean; // 사용자가 온천 여부를 고르지 않았으면 비 오는 날 자동으로 넣는다
+  date: string;
+}
+
+async function build(env: Env, mode: Mode, region: RegionLite, o: BuildOpts): Promise<Built> {
   const errors: string[] = [];
   const snaps: Record<string, Snapshot | null> = {};
-  await Promise.all(
-    cats.map(async (cat) => {
-      try {
-        snaps[cat] = await fetchSnapshot(env, mode, `${cat}--${region.slug}`);
-      } catch (e) {
-        snaps[cat] = null;
-        errors.push(e instanceof AppError ? e.code : "UNKNOWN");
-      }
-    }),
-  );
+  const pools: Record<string, Candidate[]> = {};
   const label = mode === "jp" ? (region.labelJa ?? region.label) : region.label;
   const lang = mode === "jp" ? "ja" : "ko";
   let geoMiss = 0;
-  const pools: Record<string, Candidate[]> = {};
-  for (const cat of cats) {
-    const sn = snaps[cat];
-    if (!sn) continue;
-    pools[cat] = await Promise.all(
-      sn.places.slice(0, POOL).map(async (place) => {
-        const geo = env.GOOGLE_MAPS_API_KEY ? await lookupGeo(env, `${mode}:${place.id}`, place.name, label, lang) : null;
-        if (!geo) geoMiss++;
-        return { place, geo };
+  const slotsOf = (spa: boolean) => slotsFor(o.plan, spa).filter((s) => region.cats.includes(s.cat));
+  const load = (cats: string[]) =>
+    Promise.all(
+      cats.map(async (cat) => {
+        try {
+          snaps[cat] = await fetchSnapshot(env, mode, `${cat}--${region.slug}`);
+        } catch (e) {
+          snaps[cat] = null;
+          errors.push(e instanceof AppError ? e.code : "UNKNOWN");
+          return;
+        }
+        pools[cat] = await Promise.all(
+          snaps[cat]!.places.slice(0, POOL).map(async (place) => {
+            const geo = env.GOOGLE_MAPS_API_KEY ? await lookupGeo(env, `${mode}:${place.id}`, place.name, label, lang) : null;
+            if (!geo) geoMiss++;
+            return { place, geo };
+          }),
+        );
       }),
     );
+
+  let spa = o.spa;
+  await load([...new Set(slotsOf(spa).map((s) => s.cat))]);
+  const at = Object.values(pools).flat().find((c) => c.geo)?.geo;
+  const weather = at ? await fetchWeather(env, at.lat, at.lng, o.date) : null;
+  if (weather?.rainy && o.spaAuto && !spa && region.cats.includes("places-bathhouses")) {
+    spa = true;
+    await load(["places-bathhouses"]);
   }
-  const course = Object.keys(pools).length ? chooseCourse(slots, pools) : null;
-  return { course, snaps, geoLimited: geoMiss > 0 && !env.GOOGLE_MAPS_API_KEY, errors };
+  const penalty = weather?.rainy ? PENALTY_KM_PER_MODEL / 2 : PENALTY_KM_PER_MODEL; // 비 오면 이동 거리를 두 배로 무겁게 본다
+  const choose = () => (Object.keys(pools).length ? chooseCourse(slotsOf(spa), pools, penalty) : null);
+
+  // 고른 곳의 영업 상태를 확인하고, 쉬거나 문 닫은 곳은 빼고 다시 고른다
+  const closed: string[] = [];
+  const status = new Map<string, string | null>();
+  let course = choose();
+  let statusChecked = false;
+  for (let round = 0; round < 3 && course; round++) {
+    const todo = course.stops.filter((s) => s.geo && !status.has(s.geo.placeId));
+    if (todo.length && !(await reserveStatus(env, todo.length))) break;
+    await Promise.all(todo.map(async (s) => status.set(s.geo!.placeId, await businessStatus(env, s.geo!.placeId))));
+    const bad = course.stops.filter((s) => s.geo && (status.get(s.geo.placeId) ?? "").startsWith("CLOSED"));
+    statusChecked = course.stops.length > 0 && course.stops.every((s) => s.geo && status.get(s.geo.placeId));
+    if (!bad.length) break;
+    for (const b of bad) {
+      closed.push(`${b.place.name} (${status.get(b.geo!.placeId) === "CLOSED_PERMANENTLY" ? "폐업" : "임시 휴업"})`);
+      pools[b.slot.cat] = pools[b.slot.cat]!.filter((c) => c.place.id !== b.place.id);
+    }
+    course = choose();
+    statusChecked = false;
+  }
+  return { course, snaps, geoLimited: geoMiss > 0 && !env.GOOGLE_MAPS_API_KEY, errors, spa, weather, closed, statusChecked };
 }
 
 async function loadRegions(c: Context<{ Bindings: Env }>, mode: Mode) {
@@ -147,12 +187,14 @@ const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
     return notFoundRegion(c, mode);
   }
   const o = parseOpts(c, mode, region);
-  const b = await build(c.env, mode, region, o.plan, o.spa);
+  const b = await build(c.env, mode, region, o);
+  const at = b.course?.stops.find((s) => s.geo)?.geo;
+  const tour = mode === "kr" && at ? await fetchTour(c.env, at, o.date) : { events: [], spots: [] };
   const week = Object.values(b.snaps).find((s) => s)?.weekStart;
   const title = `${region.label} 한나절 코스 | AI가 든 곳으로 짠 하루`;
   const desc = `${region.label}에서 AI 여러 곳이 함께 든 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;
   const indexable = (b.course?.stops.length ?? 0) >= 2;
-  return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} {...o} {...b} /></Layout>, 200, "public, max-age=300, s-maxage=1800");
+  return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} plan={o.plan} date={o.date} tour={tour} {...b} /></Layout>, 200, "private, no-cache");
 };
 app.get("/kr/:slug", regionRoute("kr"));
 app.get("/jp/:slug", regionRoute("jp"));
@@ -164,7 +206,7 @@ app.get("/ics/:mode/:file", async (c) => {
   const region = regions.find((r) => r.slug === slug);
   if (error || !region) return c.text("not found", 404);
   const o = parseOpts(c, mode, region);
-  const b = await build(c.env, mode, region, o.plan, o.spa);
+  const b = await build(c.env, mode, region, o);
   const stops = b.course?.stops ?? [];
   if (stops.length < 2) return c.text("코스가 없습니다", 404);
   const week = Object.values(b.snaps).find((s) => s)?.weekStart ?? "";
@@ -183,7 +225,7 @@ app.get("/ics/:mode/:file", async (c) => {
     })),
   });
   return new Response(ics, {
-    headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="hannajeol-${mode}-${slug}.ics"`, "Cache-Control": "public, max-age=600" },
+    headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="hannajeol-${mode}-${slug}.ics"`, "Cache-Control": "private, no-cache" },
   });
 });
 

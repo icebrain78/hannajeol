@@ -87,6 +87,8 @@ export interface PlaceMention {
   name: string;
   models: number; // 이 장소를 답에 낸 AI 수
   meanRank: number;
+  answers4w: number; // 최근 4주 답 중 이 장소가 나온 수
+  trials4w: number; // 최근 4주 답 수 (4주 자료가 없으면 0)
 }
 
 export interface Snapshot {
@@ -103,12 +105,20 @@ interface RawResults {
   week_start: string;
   meta: { measured_at: string | null };
   question: { text: string; slug: string };
+  cells_4w?: { cells: { entity_id: string; model_id: string; trials: number; mentions: number }[] };
   responses: {
     model_id: string;
     status: string;
     entities: { id: string; slug: string; name: string; rank: number; role: string }[];
     citations: { url: string; domain: string; title: string }[];
   }[];
+}
+
+/** 4주 누적 언급. 모델마다 답이 1개뿐이면(일본 월 측정) 비교할 것이 없어 0으로 둔다. */
+function recent(raw: RawResults, id: string) {
+  const cells = (raw.cells_4w?.cells ?? []).filter((c) => c.entity_id === id);
+  if (!cells.some((c) => c.trials > 1)) return { answers4w: 0, trials4w: 0 };
+  return { answers4w: cells.reduce((n, c) => n + c.mentions, 0), trials4w: cells.reduce((n, c) => n + c.trials, 0) };
 }
 
 export function summarize(raw: RawResults): Snapshot {
@@ -125,6 +135,7 @@ export function summarize(raw: RawResults): Snapshot {
   }
   const places = [...acc.entries()]
     .map(([id, a]) => ({
+      ...recent(raw, id),
       id,
       slug: a.slug,
       name: a.name,
@@ -156,7 +167,7 @@ export function summarize(raw: RawResults): Snapshot {
 export async function fetchSnapshot(env: Env, mode: Mode, slug: string): Promise<Snapshot> {
   const { data } = await cached(
     env,
-    `snap:${mode}:${slug}`,
+    `snap2:${mode}:${slug}`,
     async () => summarize(await gr<RawResults>(env, `/questions/${slug}/results`, { language: LANG[mode] })),
     WEEK,
   );

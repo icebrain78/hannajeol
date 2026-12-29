@@ -5,6 +5,8 @@ export interface Env {
   GOOGLE_MAPS_API_KEY: string;
   GENRANK_DAILY_LIMIT?: string; // 기본 80 (기본 키 한도 100/일)
   GOOGLE_DAILY_LIMIT?: string; // 기본 120 (콘솔 할당량 150/일보다 낮게)
+  STATUS_DAILY_LIMIT?: string; // 영업 상태 조회, 기본 150
+  TOUR_API_KEY?: string; // 한국관광공사 TourAPI (일반 인증키 Decoding)
 }
 
 export type Mode = "kr" | "jp";
@@ -38,13 +40,12 @@ function pacificDay(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 }
 
-export async function spend(env: Env, bucket: "genrank" | "google"): Promise<void> {
-  const limit =
-    bucket === "genrank"
-      ? Number(env.GENRANK_DAILY_LIMIT ?? "80")
-      : Number(env.GOOGLE_DAILY_LIMIT ?? "120");
+export async function spend(env: Env, bucket: "genrank" | "google" | "gstatus", n = 1): Promise<void> {
+  const limit = Number(
+    bucket === "genrank" ? (env.GENRANK_DAILY_LIMIT ?? "80") : bucket === "google" ? (env.GOOGLE_DAILY_LIMIT ?? "120") : (env.STATUS_DAILY_LIMIT ?? "150"),
+  );
   const key = `budget:${bucket}:${pacificDay()}`;
   const used = Number((await env.CACHE.get(key)) ?? "0");
-  if (used >= limit) throw new AppError("BUDGET", `${bucket} 하루 호출 상한(${limit}건)에 도달`);
-  await env.CACHE.put(key, String(used + 1), { expirationTtl: DAY * 2 });
+  if (used + n > limit) throw new AppError("BUDGET", `${bucket} 하루 호출 상한(${limit}건)에 도달`);
+  await env.CACHE.put(key, String(used + n), { expirationTtl: DAY * 2 });
 }

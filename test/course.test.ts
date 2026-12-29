@@ -1,3 +1,4 @@
+import { nearby, pickWeather } from "../functions/_lib/parse.ts";
 import assert from "node:assert/strict";
 import { chooseCourse, haversineKm, slotsFor } from "../functions/_lib/course.ts";
 import { buildIcs, mapsDirUrl, nextSaturday } from "../functions/_lib/links.ts";
@@ -68,4 +69,16 @@ assert.equal(nextSaturday(new Date("2027-01-02T01:00:00Z"), "Asia/Seoul"), "2027
   assert.match(ics, /DTEND:20270102T113000\r\n/);
   assert.match(ics, /X-WR-CALNAME:부산\\, 한나절/);
 }
+// 날씨: 예보 범위 밖이면 null, 비 확률 60% 이상이면 비
+const daily = { time: ["2027-01-02"], precipitation_probability_max: [70], temperature_2m_max: [8], temperature_2m_min: [1] };
+assert.equal(pickWeather(daily, "2027-01-02")?.rainy, true);
+assert.equal(pickWeather(daily, "2027-03-01"), null);
+// 행사: 날짜가 기간 안이고 가까운 것만
+const ev = [
+  { title: "안", mapx: "129.0", mapy: "35.1", eventstartdate: "20270101", eventenddate: "20270110" },
+  { title: "지난", mapx: "129.0", mapy: "35.1", eventstartdate: "20261201", eventenddate: "20261210" },
+  { title: "먼", mapx: "126.9", mapy: "37.5", eventstartdate: "20270101", eventenddate: "20270110" },
+];
+assert.deepEqual(nearby(ev, { lat: 35.1, lng: 129.0 }, 30, "2027-01-02").map((x) => x.title), ["안"]);
+
 console.log("모든 테스트 통과");

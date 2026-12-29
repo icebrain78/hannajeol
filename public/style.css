@@ -77,6 +77,19 @@ details.all summary{cursor:pointer;min-height:2.5rem;font-size:.9rem;font-weight
 .credit{font-size:.75rem;color:var(--mute)}
 footer{margin-top:2.5rem;padding:1rem 0 3rem;border-top:1px solid var(--rule);font-size:.8rem;color:var(--mute)}
 footer p{margin:.25rem 0}
+.weather{background:var(--tint);border-radius:8px;padding:.7rem 1rem;font-size:.9rem;margin:0 0 1rem}
+.weather b{margin-right:.5rem}
+.by{display:block;font-size:.75rem;color:var(--mute);margin:.2rem 0 0}
+.tour{padding:1rem 1.25rem;margin:0 0 1rem;display:grid;gap:.75rem 2rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
+.tour .by{grid-column:1/-1}
+.tour h2{font-size:.8rem;color:var(--mute);letter-spacing:0;margin-bottom:.35rem}
+.tour ul{list-style:none;margin:0;padding:0;font-size:.9rem}
+.tour li{display:flex;flex-direction:column;padding:.25rem 0}
+.tour li span{font-size:.75rem;color:var(--mute)}
+.notice{border:1px solid var(--rule2);border-radius:8px;padding:.6rem 1rem;font-size:.85rem;margin:0 0 1rem}
+.trend{margin:.2rem 0 0;font-size:.8rem;color:var(--mute)}
+.trend b{color:var(--green)}
+.dom{display:block;font-size:.75rem;color:var(--mute)}
 @media (min-width:56rem){
 h1{font-size:2.4rem}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.5rem;align-items:start}

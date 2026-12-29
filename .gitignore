@@ -4,3 +4,4 @@ dist
 .wrangler
 _to_delete/
 set-key.ps1
+set-tourkey.ps1

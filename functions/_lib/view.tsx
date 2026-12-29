@@ -6,6 +6,7 @@ import { PENALTY_KM_PER_MODEL } from "./course";
 import type { RegionLite, Snapshot } from "./genrank";
 import { SITE } from "./genrank";
 import { mapsDirUrl, mapsSearchUrl } from "./links";
+import type { TourItem, Weather } from "./parse";
 import { Credit, JpMap, KrMap } from "./maps";
 
 export const MODE_LABEL: Record<Mode, string> = { kr: "국내", jp: "일본" };
@@ -114,6 +115,10 @@ export interface RegionViewProps {
   snaps: Record<string, Snapshot | null>;
   geoLimited: boolean;
   errors: string[];
+  weather: Weather | null;
+  closed: string[];
+  statusChecked: boolean;
+  tour: { events: TourItem[]; spots: TourItem[] };
 }
 
 export function RegionPage(p: RegionViewProps) {
@@ -136,6 +141,30 @@ export function RegionPage(p: RegionViewProps) {
           {p.mode === "jp" && p.region.nameJa ? <span lang="ja">{p.region.nameJa}</span> : null}
         </p>
       </div>
+
+      {p.weather ? (
+        <p class="weather">
+          <b>{p.date.slice(5).replace("-", ".")} 예보</b> 비 확률 {p.weather.rainPct}% · {Math.round(p.weather.tMin)}~{Math.round(p.weather.tMax)}℃
+          {p.weather.rainy ? ` · 비가 예상돼 이동이 짧은 조합을 우선했습니다${p.spa && hasSpa ? " (온천·사우나 포함)" : ""}` : ""}
+          <span class="by">
+            <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a>
+          </span>
+        </p>
+      ) : null}
+
+      {p.tour.events.length || p.tour.spots.length ? (
+        <section class="panel tour">
+          <TourList title="이 날 근처에서 열리는 행사" items={p.tour.events} />
+          <TourList title="코스 가까운 볼거리" items={p.tour.spots} />
+          <p class="by">자료: 한국관광공사 TourAPI. 행사 일정은 바뀔 수 있습니다.</p>
+        </section>
+      ) : null}
+
+      {p.closed.length ? (
+        <p class="notice">
+          지도에서 영업 중이 아닌 것으로 확인돼 뺐습니다: <span lang={lang}>{p.closed.join(", ")}</span> · <span translate="no">Google Maps</span>
+        </p>
+      ) : null}
 
       <form class="opts" method="get" action={`/${p.mode}/${p.region.slug}`}>
         <label>
@@ -191,6 +220,11 @@ export function RegionPage(p: RegionViewProps) {
                         </span>
                         이번 측정에서 AI {total}종 중 {s.place.models}종이 언급
                       </p>
+                      {s.place.trials4w ? (
+                        <p class="trend">
+                          {s.place.answers4w <= s.place.models ? <b>최근 4주 중 이번 주에 처음 나옴</b> : `최근 4주 답 ${s.place.trials4w}개 중 ${s.place.answers4w}개에 나옴`}
+                        </p>
+                      ) : null}
                       {s.alts.length ? (
                         <p class="alts" lang={lang}>같은 칸의 다른 후보: {s.alts.map((a) => a.name).join(", ")}</p>
                       ) : null}
@@ -226,6 +260,28 @@ export function RegionPage(p: RegionViewProps) {
                 })}
               </ul>
             </div>
+            {used.some((cat) => p.snaps[cat]?.sources.length) ? (
+              <div class="panel">
+                <h2>AI가 답하며 근거로 본 글</h2>
+                <ul class="src">
+                  {used.flatMap((cat) => (p.snaps[cat]?.sources ?? []).slice(0, 2)).filter((x) => /^https?:/.test(x.url)).map((x) => (
+                    <li>
+                      <a href={x.url} rel="noopener nofollow" lang={lang}>{x.title || x.domain}</a>
+                      <span class="dom">{x.domain}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <p class="note">
+              {p.statusChecked ? (
+                <>
+                  코스의 모든 장소가 영업 중으로 표시됨을 확인했습니다(영업시간은 별도 확인). <span translate="no">Google Maps</span>
+                </>
+              ) : (
+                "일부 장소의 영업 상태는 확인하지 못했습니다."
+              )}
+            </p>
             <p class="note">
               {p.course?.optimized
                 ? `같은 칸의 상위 후보 중 직선거리 합계가 짧은 조합을 골랐습니다(합계 약 ${p.course.totalKm!.toFixed(1)}km). 언급한 AI가 한 종 적은 후보는 ${PENALTY_KM_PER_MODEL}km 이동과 같은 비용으로 셉니다. 실제 도로·대중교통 경로가 아니라 직선거리 기준입니다.`
@@ -238,6 +294,23 @@ export function RegionPage(p: RegionViewProps) {
         </div>
       )}
     </main>
+  );
+}
+
+function TourList(props: { title: string; items: TourItem[] }) {
+  if (!props.items.length) return null;
+  return (
+    <div>
+      <h2>{props.title}</h2>
+      <ul>
+        {props.items.map((t) => (
+          <li>
+            <a href={mapsSearchUrl({ name: `${t.title} ${t.addr}`.trim() })} rel="noopener">{t.title}</a>
+            <span>{t.period ? `${t.period} · ` : ""}직선 {t.km.toFixed(1)}km</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
