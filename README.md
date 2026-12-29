@@ -20,7 +20,7 @@ GenRank API v2 (`https://www.genrank.com/api/v2`, 서버에서만 Bearer 키 사
 
 추가 API
 - Google Places API (New) Place Details `businessStatus`: 고른 곳이 휴업·폐업인지 열 때마다 확인(저장하지 않음, 하루 150건 상한 `STATUS_DAILY_LIMIT`)
-- [Open-Meteo](https://open-meteo.com/) 일별 예보(CC BY 4.0): 비 확률 60% 이상이면 이동이 짧은 조합과 온천을 우선
+- [Open-Meteo](https://open-meteo.com/) 일별 예보(CC BY 4.0): 비 확률 60% 이상이면 이동이 짧은 조합을 우선(온천·사우나 데이터가 있는 지역은 함께 넣음, 현재는 일본)
 - 한국관광공사 TourAPI(국내): `searchFestival2`, `locationBasedList2`로 날짜·위치에 맞는 행사와 볼거리 표시 (`TOUR_API_KEY`)
 
 GenRank의 `cells_4w`(4주 누적)로 "이번 주에 처음 나옴/4주 답 중 몇 개"를, 응답의 인용 글을 "AI가 답하며 근거로 본 글"로 보여줍니다.
