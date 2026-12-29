@@ -1,5 +1,5 @@
 // GenRank API v2 호출과 응답 축약. 원본 응답은 크므로(질문당 약 60~130KB) 필요한 필드만 저장한다.
-import { AppError, cached, spend, WEEK } from "./cache";
+import { AppError, cached, save, WEEK } from "./cache";
 import type { Env, Mode } from "./cache";
 
 const BASE = "https://www.genrank.com/api/v2";
@@ -11,7 +11,6 @@ export const SITE: Record<Mode, string> = {
 export const CATS = ["places-cafes", "places-dining", "places-bathhouses"] as const;
 
 async function gr<T>(env: Env, path: string, params: Record<string, string>): Promise<T> {
-  await spend(env, "genrank");
   const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
     headers: { Authorization: `Bearer ${env.GENRANK_API_KEY}` },
   });
@@ -164,21 +163,26 @@ export function summarize(raw: RawResults): Snapshot {
   };
 }
 
-/** 일주일마다 새로 받는다. 호출이 막히면(상한·장애) 지난 저장분을 보여준다. 화면의 측정 주가 그 자료의 시점을 알려준다. */
+/**
+ * 일주일마다 새로 받는다. 받지 못하면 지난 저장분(최대 8주)을 보여준다. 화면의 측정 주가 자료의 시점을 알려준다.
+ * 지역당 KV 쓰기는 한 번이다.
+ */
 export async function fetchSnapshot(env: Env, mode: Mode, slug: string): Promise<Snapshot> {
-  const last = `last:${mode}:${slug}`;
+  const key = `snap3:${mode}:${slug}`;
+  const kept = (await env.CACHE.get(key, "json")) as { at: number; data: Snapshot } | null;
+  if (kept && Date.now() - kept.at < WEEK * 1000) return kept.data;
+  // 이전 형식의 저장분: snap2는 7일만 남으므로 그대로 쓴다
+  const recentOld = kept ? null : ((await env.CACHE.get(`snap2:${mode}:${slug}`, "json")) as Snapshot | null);
+  if (recentOld) return recentOld;
   try {
-    const { data, hit } = await cached(
-      env,
-      `snap2:${mode}:${slug}`,
-      async () => summarize(await gr<RawResults>(env, `/questions/${slug}/results`, { language: LANG[mode] })),
-      WEEK,
-    );
-    if (!hit) await env.CACHE.put(last, JSON.stringify(data), { expirationTtl: WEEK * 8 });
+    const data = summarize(await gr<RawResults>(env, `/questions/${slug}/results`, { language: LANG[mode] }));
+    await save(env, key, JSON.stringify({ at: Date.now(), data }), WEEK * 8);
     return data;
   } catch (e) {
-    // snap: 는 이전 형식의 저장분(4주 흐름 없음)
-    const old = (await env.CACHE.get(last, "json")) ?? (await env.CACHE.get(`snap:${mode}:${slug}`, "json"));
+    const old =
+      kept?.data ??
+      (await env.CACHE.get(`last:${mode}:${slug}`, "json")) ??
+      (await env.CACHE.get(`snap:${mode}:${slug}`, "json"));
     if (old) return old as Snapshot;
     throw e;
   }

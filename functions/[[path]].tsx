@@ -11,7 +11,7 @@ import type { Candidate, CoursePlan, Plan, SlotDef } from "./_lib/course";
 import { CATS, fetchRegions, fetchSnapshot } from "./_lib/genrank";
 import type { RegionLite, Snapshot } from "./_lib/genrank";
 import { buildIcs, mapsSearchUrl, nextSaturday } from "./_lib/links";
-import { lookupGeo } from "./_lib/places";
+import { lookupGeos } from "./_lib/places";
 import { ErrorPage, Home, Layout, RegionPage } from "./_lib/view";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -30,8 +30,10 @@ function parseOpts(c: Context, mode: Mode, region: RegionLite) {
   const spa = hasSpa && (q ?? (mode === "jp" ? "1" : "0")) === "1";
   const dq = c.req.query("d") ?? "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dq) ? dq : nextSaturday(new Date(), TZ[mode]);
-  return { plan, spa, spaAuto: q === undefined || q === "auto", date };
+  return { plan, spa, spaAuto: q === undefined || q === "auto", date, bot: BOT.test(c.req.header("user-agent") ?? "") };
 }
+
+const BOT = /bot\b|bot\/|crawler|spider|slurp|facebookexternalhit/i;
 
 interface Built {
   course: CoursePlan | null;
@@ -50,6 +52,7 @@ interface BuildOpts {
   spa: boolean;
   spaAuto: boolean; // 사용자가 온천 여부를 고르지 않았으면 비 오는 날 자동으로 넣는다
   date: string;
+  bot: boolean; // 검색 로봇에게는 저장된 값만 보여줘 호출·저장 한도를 아낀다
 }
 
 async function build(env: Env, mode: Mode, region: RegionLite, o: BuildOpts): Promise<Built> {
@@ -70,20 +73,17 @@ async function build(env: Env, mode: Mode, region: RegionLite, o: BuildOpts): Pr
           errors.push(e instanceof AppError ? e.code : "UNKNOWN");
           return;
         }
-        pools[cat] = await Promise.all(
-          snaps[cat]!.places.slice(0, POOL).map(async (place) => {
-            const geo = env.GOOGLE_MAPS_API_KEY ? await lookupGeo(env, `${mode}:${place.id}`, place.name, label, lang) : null;
-            if (!geo) geoMiss++;
-            return { place, geo };
-          }),
-        );
+        const places = snaps[cat]!.places.slice(0, POOL);
+        const geos = await lookupGeos(env, `${mode}:${region.slug}:${cat}`, places, label, lang, mode, !o.bot);
+        geoMiss += geos.filter((g) => !g).length;
+        pools[cat] = places.map((place, i) => ({ place, geo: geos[i]! }));
       }),
     );
 
   let spa = o.spa;
   await load([...new Set(slotsOf(spa).map((s) => s.cat))]);
   const at = Object.values(pools).flat().find((c) => c.geo)?.geo;
-  const weather = at ? await fetchWeather(env, at.lat, at.lng, o.date) : null;
+  const weather = at && !o.bot ? await fetchWeather(env, at.lat, at.lng, o.date) : null;
   if (weather?.rainy && o.spaAuto && !spa && region.cats.includes("places-bathhouses")) {
     spa = true;
     await load(["places-bathhouses"]);
@@ -96,7 +96,7 @@ async function build(env: Env, mode: Mode, region: RegionLite, o: BuildOpts): Pr
   const status = new Map<string, string | null>();
   let course = choose();
   let statusChecked = false;
-  for (let round = 0; round < 3 && course; round++) {
+  for (let round = 0; round < 3 && course && !o.bot; round++) {
     const todo = course.stops.filter((s) => s.geo && !status.has(s.geo.placeId));
     if (todo.length && !(await reserveStatus(env, todo.length))) break;
     await Promise.all(todo.map(async (s) => status.set(s.geo!.placeId, await businessStatus(env, s.geo!.placeId))));
@@ -191,7 +191,7 @@ const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
   const o = parseOpts(c, mode, region);
   const b = await build(c.env, mode, region, o);
   const at = b.course?.stops.find((s) => s.geo)?.geo;
-  const tour = mode === "kr" && at ? await fetchTour(c.env, at, o.date) : { events: [], spots: [] };
+  const tour = mode === "kr" && at && !o.bot ? await fetchTour(c.env, at, o.date) : { events: [], spots: [] };
   const week = Object.values(b.snaps).find((s) => s)?.weekStart;
   const title = `${region.label} 한나절 코스 | AI 추천으로 짠 하루`;
   const desc = `${region.label}에서 여러 AI가 함께 추천한 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;

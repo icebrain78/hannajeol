@@ -5,7 +5,3 @@ compatibility_date = "2026-12-01"
 [[kv_namespaces]]
 binding = "CACHE"
 id = "7569b8e5f99a4fb18378aa4dcf984071"
-
-[vars]
-# 개발 트랙 한도(1,000/일)보다 낮게 둔다
-GENRANK_DAILY_LIMIT = "900"
