@@ -164,12 +164,22 @@ export function summarize(raw: RawResults): Snapshot {
   };
 }
 
+/** 일주일마다 새로 받는다. 호출이 막히면(상한·장애) 지난 저장분을 보여준다. 화면의 측정 주가 그 자료의 시점을 알려준다. */
 export async function fetchSnapshot(env: Env, mode: Mode, slug: string): Promise<Snapshot> {
-  const { data } = await cached(
-    env,
-    `snap2:${mode}:${slug}`,
-    async () => summarize(await gr<RawResults>(env, `/questions/${slug}/results`, { language: LANG[mode] })),
-    WEEK,
-  );
-  return data;
+  const last = `last:${mode}:${slug}`;
+  try {
+    const { data, hit } = await cached(
+      env,
+      `snap2:${mode}:${slug}`,
+      async () => summarize(await gr<RawResults>(env, `/questions/${slug}/results`, { language: LANG[mode] })),
+      WEEK,
+    );
+    if (!hit) await env.CACHE.put(last, JSON.stringify(data), { expirationTtl: WEEK * 8 });
+    return data;
+  } catch (e) {
+    // snap: 는 이전 형식의 저장분(4주 흐름 없음)
+    const old = (await env.CACHE.get(last, "json")) ?? (await env.CACHE.get(`snap:${mode}:${slug}`, "json"));
+    if (old) return old as Snapshot;
+    throw e;
+  }
 }
