@@ -137,8 +137,8 @@ const home = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
   const { regions, error } = await loadRegions(c, mode);
   if (error) return unavailable(c, error);
   const u = new URL(c.req.url);
-  const title = mode === "kr" ? "한나절 | 여러 AI가 이번 주 든 곳으로 짠 하루 코스" : "한나절 일본 | 일본어 AI가 든 곳으로 짠 도시 코스";
-  const desc = mode === "kr" ? "지역을 고르면 AI 여러 곳이 함께 든 카페·식당으로 순서와 지도 경로를 짜 줍니다. 출처: GenRank.com" : "일본 도시를 고르면 일본어 AI가 든 카페·식당·온천으로 코스와 지도 경로를 짜 줍니다. 출처: GenRank.com";
+  const title = mode === "kr" ? "한나절 | 여러 AI가 이번 주 추천한 곳으로 짠 하루 코스" : "한나절 일본 | 일본어 AI가 추천한 곳으로 짠 도시 코스";
+  const desc = mode === "kr" ? "지역을 고르면 여러 AI가 함께 추천한 카페·식당으로 순서와 지도 경로를 짜 줍니다. 출처: GenRank.com" : "일본 도시를 고르면 일본어 AI가 추천한 카페·식당·온천으로 코스와 지도 경로를 짜 줍니다. 출처: GenRank.com";
   return page(c, <Layout title={title} description={desc} path={mode === "kr" ? "/" : "/jp"} origin={u.origin} mode={mode}><Home mode={mode} regions={regions} /></Layout>);
 };
 app.get("/", home("kr"));
@@ -193,8 +193,8 @@ const regionRoute = (mode: Mode) => async (c: Context<{ Bindings: Env }>) => {
   const at = b.course?.stops.find((s) => s.geo)?.geo;
   const tour = mode === "kr" && at ? await fetchTour(c.env, at, o.date) : { events: [], spots: [] };
   const week = Object.values(b.snaps).find((s) => s)?.weekStart;
-  const title = `${region.label} 한나절 코스 | AI가 든 곳으로 짠 하루`;
-  const desc = `${region.label}에서 AI 여러 곳이 함께 든 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;
+  const title = `${region.label} 한나절 코스 | AI 추천으로 짠 하루`;
+  const desc = `${region.label}에서 여러 AI가 함께 추천한 카페·식당${region.cats.includes("places-bathhouses") ? "·온천" : ""}으로 짠 코스와 지도 경로.${week ? ` ${week} 주 측정.` : ""} 출처: GenRank.com`;
   const indexable = (b.course?.stops.length ?? 0) >= 2;
   return page(c, <Layout title={title} description={desc} path={`/${mode}/${region.slug}`} origin={u.origin} mode={mode} noindex={!indexable}><RegionPage mode={mode} region={region} plan={o.plan} spaAuto={o.spaAuto} date={o.date} tour={tour} {...b} /></Layout>, 200, "private, no-cache");
 };

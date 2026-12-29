@@ -73,14 +73,14 @@ export function Home(props: { mode: Mode; regions: RegionLite[] }) {
         <div>
           <p class="eyebrow">{props.mode === "kr" ? "GenRank.com 데이터로 짠 코스" : "GenRank.com 일본어 데이터로 짠 코스"}</p>
           <h1>
-            {props.mode === "kr" ? "AI가 함께 든 곳으로" : "일본 AI 답에 나온"}
+            {props.mode === "kr" ? "AI가 함께 추천한 곳으로" : "일본 AI 답에 나온"}
             <br />
             {props.mode === "kr" ? "짠 하루 코스." : "도시 코스."}
           </h1>
           <p class="lead">
             {props.mode === "kr"
-              ? "지도에서 지역을 고르면, 이번 주 여러 AI가 든 카페와 식당을 가까운 순서로 이어 드립니다."
-              : "일본어로 물었을 때 AI가 든 카페·식당·온천을 이어 드립니다. 월 1회 측정이며 장소 이름은 일본어 원문입니다."}
+              ? "지도에서 지역을 고르면, 이번 주 여러 AI가 추천한 카페와 식당을 가까운 순서로 이어 드립니다."
+              : "일본어로 물었을 때 AI가 추천한 카페·식당·온천을 이어 드립니다. 월 1회 측정이며 장소 이름은 일본어 원문입니다."}
           </p>
         </div>
         <div class="panel mapbox">{props.mode === "kr" ? <KrMap regions={props.regions} /> : <JpMap regions={props.regions} />}</div>
